@@ -1,0 +1,135 @@
+---
+title: "LLPS_enrichment"
+output: html_notebook
+---
+
+```{r}
+if (!require("clusterProfiler", quietly = TRUE))
+    install.packages("clusterProfiler")
+
+if (!require("tidyverse", quietly = TRUE))
+    install.packages("tidyverse")
+
+library("clusterProfiler")
+library("tidyverse")
+
+```
+
+# import gene set references
+
+Different gene set collections are available to perform enrichment.
+
+Molecular Signature Database, "MSigDB", is an established website to acquire the reference gene sets.
+
+Among the collections available, some are based on known pathway databases such as KEGG, Reactome and others. Gene Ontology "GO" which organize gene sets between "biological process", "molecular function" and "cellular component" can also be used.
+
+Finally, the hallmark collection correspond to balanced gene sets (same number of genes) which represent well-defined biological states or processes.
+
+```{r}
+# hallmarks gene sets from MSigDB https://www.gsea-msigdb.org/gsea/msigdb/human/collections.jsp#H
+hallmarks <- read.gmt("h.all.v2023.2.Hs.symbols.gmt") %>% 
+  mutate(term=str_remove(term, pattern="HALLMARKS_"))
+```
+
+# import LLPS predictions
+
+
+ !!! 9 gene names are duplicated !!!
+```{r}
+# initial data
+Human_proteome <- read.csv("Human_proteome.csv", row.names = 1)
+
+sum(is.na(Human_proteome$id))
+sum(is.na(Human_proteome$score))
+# 27 missing values for the prediction score
+
+#remove rows with missing values
+Human_proteome_tidy <- drop_na(Human_proteome)
+
+#Problematic gene names
+Human_proteome_tidy$id[!str_detect(Human_proteome_tidy$id, pattern="_HUMAN")]
+
+# extract gene_name and score in two columns
+gene_list <- Human_proteome_tidy %>% 
+  as_tibble() %>% 
+  select(-sequence) %>% 
+  # extract all gene_info before _OS
+  mutate(gene_name=str_extract(id, pattern="^.*OS") %>%  
+           # Remove uniprot_ids before the gene name 
+           str_remove_all(".*\\|.*\\|") %>% 
+          # Remove everything before a space
+           str_remove_all(" .*") %>% 
+          # Remove the _HUMAN tag after the gene name
+           str_remove_all("_HUMAN")) %>% 
+  select(gene_name, score) %>% 
+  arrange(-score)
+
+# 9 gene names are duplicated
+length(unique(gene_list$gene_name))
+```
+
+Quick check to viisualize the distribution of predicted scores
+
+```{r}
+gene_list %>% 
+  ggplot(aes(x=score))+
+  #geom_density()+
+  geom_freqpoly()+
+  ggtitle("Distribution of predicted scores")+
+  ylab("Number of genes with the x score")
+```
+
+# Enrichment with clusterProfiler
+
+"""
+This package allow two types of enrichment analysis:
+_Over-representation analysis (ORA)_ is commonly used on a subset of genes such as differentially expressed genes.
+It is a deterministic approach performing a hypergeometric test to determine if the genes in the list are over-represented in one of the gene sets.
+_Gene Set Enrichment analysis (GSEA)_ takes as input the entire gene list which has to be ranked according to a metric (often fold change).
+It is then based on a running sum which will evaluate for each gene set a cumulative score to determine if this gene set is enriched in the entire gene list. 
+GSEA has the advantage to take in account the coherence of small perturbations in differentially expressed genes.
+(GSEA can be made fully deterministic by defining a seed on the computer.)
+
+Here, the proposed approach would be to perform _ORA_ for different subsets of the predicted genes (top 1%, top 5%) and _GSEA_ for the entire gen list. The enrichment results for differents data base and references can be compared. 
+
+"""
+
+## Hallmarks gene set
+
+
+```{r}
+# ORA 
+# top 1% (+/- 200 genes)
+ORA_allmarks_top1 <- clusterProfiler::enricher(
+  gene=slice_max(gene_list, order_by = score, prop=0.01) %>% pull(gene_name) , 
+  TERM2GENE=hallmarks)
+head(ORA_allmarks_top1)
+```
+
+
+```{r}
+ORA_allmarks_top5 <- clusterProfiler::enricher(
+  gene=slice_max(gene_list, order_by = score, prop=0.05) %>% pull(gene_name) , 
+  TERM2GENE=hallmarks)
+head(ORA_allmarks_top5)
+```
+
+
+```{r}
+ORA_allmarks_top10 <- clusterProfiler::enricher(
+  gene=slice_max(gene_list, order_by = score, prop=0.1) %>% pull(gene_name) , 
+  TERM2GENE=hallmarks)
+head(ORA_allmarks_top10)
+```
+
+```{r}
+
+# GSEA
+GSEA(gene=gene_list, TERM2GENE=hallmarks, minGSSize = 15,
+                maxGSSize = 500)
+```
+
+## KEGG gene set
+
+
+## Reactome gene set

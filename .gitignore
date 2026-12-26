@@ -1,0 +1,41 @@
+# Build products
+build/
+*.exe
+*.o
+*.obj
+*.dll
+*.pdb
+*.out
+a.out
+
+# Editor sessions and locally generated files
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.Renviron
+.Rprofile
+Rplots.pdf
+*.nb.html
+*_cache/
+*_files/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+.env
+.env.*
+
+# Local inputs and archives
+*.csv
+*.tsv
+*.gmt
+*.xlsx
+*.rds
+*.txt
+*.zip
+*.rar
+*.7z
+*.pdf

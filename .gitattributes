@@ -1,0 +1,9 @@
+# Preserve the stored bytes of the source files across platforms.
+*.cpp -text
+*.ipynb -text
+*.R -text
+*.Rmd -text
+*.Rproj -text
+python/sudoku/*.cpp linguist-language=Python
+.gitignore text eol=lf
+.gitattributes text eol=lf
